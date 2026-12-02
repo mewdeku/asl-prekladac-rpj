@@ -310,6 +310,12 @@ class ViewModel:
     show_skeleton: bool = True
     enhance_light: bool = False
     message: str = ""
+    hold_seconds: float = 2.5  # aktualny cas podrzania znaku (meni sa klavesmi +/-)
+
+
+def seconds_text(value: float) -> str:
+    """Cas v sekundach so slovenskou desatinnou ciarkou, napr. 2,5 s."""
+    return f"{value:.1f}".replace(".", ",") + " s"
 
 
 class TranslatorUI:
@@ -326,14 +332,15 @@ class TranslatorUI:
         self._camera(canvas, vm)
         self._panel(canvas, vm)
         self._text_card(canvas, vm)
+        # klaves N (preskocit znak) je uvedeny priamo v boxe precvicovania, H (kostra) v README
         self.tr.text("Medzera = medzera   ·   Backspace = zmazať   ·   Enter = uložiť vetu   ·   C = vymazať   ·   "
-                     "P = precvičovanie   ·   N = ďalší znak   ·   L = zosvetliť   ·   H = kostra   ·   Q = koniec",
+                     "+ / − = čas podržania   ·   P = precvičovanie   ·   L = zosvetliť   ·   Q = koniec",
                      (CANVAS_W // 2, CANVAS_H - 34), 13, MUTED, anchor="ma")
         return self.tr.flush(canvas)
 
     # ---------------------------------------------------------------- horna lista
-    def _header(self, canvas: np.ndarray, vm: ViewModel) -> None:
-        """Horna lista: logo, nazov aplikacie, rezim a FPS."""
+    def _brand(self, canvas: np.ndarray) -> None:
+        """Lava cast hornej listy (logo a nazov) - spolocna pre uvodnu aj hlavnu obrazovku."""
         tr = self.tr
         canvas[:HEADER_H] = _bgr(HEADER)
         canvas[HEADER_H - 3:HEADER_H] = _bgr(PINK)
@@ -347,6 +354,10 @@ class TranslatorUI:
             tr.text("logo", (x + size // 2, y + size // 2), 12, PINK_DEEP, bold=True, anchor="mm")
         tr.text("ASL prekladač", (x + size + 16, HEADER_H // 2 - 2), 24, TEXT, bold=True, anchor="lm")
 
+    def _header(self, canvas: np.ndarray, vm: ViewModel) -> None:
+        """Horna lista: logo, nazov aplikacie, rezim a FPS."""
+        tr = self.tr
+        self._brand(canvas)
         right = CANVAS_W - 24
         tr.text(f"{vm.fps:.0f} FPS", (right, HEADER_H // 2 - 2), 14, MUTED, anchor="rm")
         right -= 70
@@ -420,7 +431,12 @@ class TranslatorUI:
                 bar(canvas, x, y + 22, inner, 10, pred.confidence, BLUE if conf_ok else PINK)
                 y += 44
             if state.source == "static":
-                tr.text("Zapísané" if state.hold_progress >= 1 else "Podržte znak…", (x, y), 14, MUTED)
+                # pri dlhsom case podrzania je dolezite vidiet, kolko este treba vydrzat
+                if state.hold_progress >= 1:
+                    tr.text("Zapísané", (x, y), 14, BLUE_DEEP, True)
+                else:
+                    tr.text("Podržte znak…", (x, y), 14, MUTED)
+                    tr.text(f"ešte {seconds_text(state.hold_remaining)}", (x + inner, y), 14, PINK_DEEP, True, anchor="ra")
                 bar(canvas, x, y + 22, inner, 10, state.hold_progress, PINK)
                 y += 44
             if not compact:
@@ -440,7 +456,7 @@ class TranslatorUI:
             tr.text("Ako na to", (x, y), 18, BLUE_DEEP, True)
             y += 32
             tips = ("Ukážte jednu ruku do kamery dlaňou ku kamere.",
-                    "Ukážte písmeno a chvíľu ho podržte bez pohybu – zapíše sa do textu.",
+                    "Ukážte písmeno a podržte ho bez pohybu, kým sa ružový pruh nenaplní – zapíše sa do textu.",
                     "Keď ruku stiahnete, slovo sa ukončí medzerou.",
                     "Enter uloží vetu, P spustí precvičovanie.")
             for i, tip in enumerate(tips, 1):
@@ -462,6 +478,7 @@ class TranslatorUI:
             dot, status = BLUE_DEEP, "ruka stojí"
         cv2.circle(canvas, (x + 6, yb + 9), 6, _bgr(dot), -1, cv2.LINE_AA)
         tr.text(status, (x + 20, yb), 14, MUTED)
+        tr.text(f"podržanie {seconds_text(vm.hold_seconds)}  (+/−)", (x + inner, yb), 13, MUTED, anchor="ra")
         if vm.static_accuracy is not None:
             tr.text(f"Presnosť modelu písmen: {vm.static_accuracy * 100:.1f} %", (x, yb + 22), 13, MUTED)
         if vm.dynamic_accuracy is not None:
@@ -474,6 +491,7 @@ class TranslatorUI:
         h = 104 + 19 * len(hint) + (22 if p.last_result is not None else 0)
         rounded_rect(canvas, x, y, inner, h, 16, PINK_SOFT)
         tr.text("Ukážte znak", (x + 14, y + 12), 14, MUTED)
+        tr.text("N = preskočiť", (x + inner - 14, y + 12), 13, MUTED, anchor="ra")
         tr.text(display_name(p.target), (x + 14, y + 32), 30, PINK_DEEP, True)
         yy = y + 72
         for line in hint:
@@ -511,3 +529,98 @@ class TranslatorUI:
         else:
             sub = "Rozpoznané písmená sa skladajú sem."
         tr.text(sub, (x, TEXT_Y + TEXT_H - 26), 14, MUTED)
+
+
+# --------------------------------------------------------------------------- uvodna obrazovka
+@dataclass
+class Button:
+    """Klikatelne tlacidlo v okne OpenCV (obdlznik v suradniciach platna)."""
+
+    name: str
+    x: int
+    y: int
+    w: int
+    h: int
+
+    def contains(self, px: int, py: int) -> bool:
+        """True, ak bod (px, py) - napr. poloha mysi - lezi na tlacidle."""
+        return self.x <= px < self.x + self.w and self.y <= py < self.y + self.h
+
+
+def mix(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> tuple[int, int, int]:
+    """Zmiesa dve farby (t=0 -> a, t=1 -> b); pouziva sa na zvyraznenie tlacidla pod mysou."""
+    return tuple(int(round(x + (y - x) * t)) for x, y in zip(a, b))
+
+
+def draw_camera_icon(canvas: np.ndarray, cx: int, cy: int) -> None:
+    """Jednoducha ikona kamery v pastelovom kruhu (kreslena tvarmi, bez obrazku)."""
+    cv2.circle(canvas, (cx, cy), 48, _bgr(BLUE_SOFT), -1, cv2.LINE_AA)
+    rounded_rect(canvas, cx - 30, cy - 18, 60, 40, 9, BLUE_DEEP)  # telo
+    rounded_rect(canvas, cx - 12, cy - 26, 24, 12, 4, BLUE_DEEP)  # horny vystupok
+    cv2.circle(canvas, (cx, cy + 2), 13, _bgr(WHITE), -1, cv2.LINE_AA)  # objektiv
+    cv2.circle(canvas, (cx, cy + 2), 7, _bgr(BLUE), -1, cv2.LINE_AA)
+    cv2.circle(canvas, (cx + 20, cy - 9), 3, _bgr(PINK), -1, cv2.LINE_AA)  # kontrolka
+
+
+START_CARD_W = 660
+
+
+def render_start_screen(ui: "TranslatorUI", hover: Optional[str] = None, error: str = "",
+                        busy: bool = False) -> tuple[np.ndarray, list[Button]]:
+    """Uvodna obrazovka s otazkou na povolenie kamery.
+
+    Vrati (obraz, tlacidla). Tlacidla: "allow" = Povolit a spustit, "quit" = Ukoncit.
+    Kamera sa zapne az po stlaceni "allow" - dovtedy aplikacia ku kamere nepristupuje.
+    Vyska karty sa pocita podla obsahu, aby sa chybova sprava neprekryvala s tlacidlami.
+    """
+    tr = ui.tr
+    canvas = np.empty((CANVAS_H, CANVAS_W, 3), dtype=np.uint8)
+    canvas[:] = _bgr(BG)
+    ui._brand(canvas)
+    pill(canvas, tr, "Vitajte", CANVAS_W - 24, 15, BLUE, align="r")
+
+    # 1) rozlozenie: najprv sa zmeria text, potom sa nakresli karta spravnej vysky
+    paragraphs = [(tr.wrap(text, 16, START_CARD_W - 120), color) for text, color in (
+        ("ASL prekladač potrebuje vašu webkameru, aby videl vašu ruku a rozpoznal posunky.", TEXT),
+        ("Obraz sa spracúva len v tomto počítači – nikam sa neodosiela ani neukladá.", MUTED))]
+    error_lines = tr.wrap(error, 14, START_CARD_W - 110)[:5] if error else []
+    text_h = sum(24 * len(lines) + 6 for lines, _ in paragraphs)
+    error_h = (16 + 20 * len(error_lines) + 14) if error_lines else 0
+    bh = 54  # vyska tlacidiel
+    card_h = 196 + text_h + error_h + 24 + bh + 32
+    x = (CANVAS_W - START_CARD_W) // 2
+    y = HEADER_H + max(24, (CANVAS_H - HEADER_H - card_h - 40) // 2)
+
+    # 2) kreslenie
+    card(canvas, x, y, START_CARD_W, card_h)
+    cx = CANVAS_W // 2
+    draw_camera_icon(canvas, cx, y + 78)
+    tr.text("Povoliť prístup ku kamere?", (cx, y + 148), 28, TEXT, True, anchor="ma")
+    yy = y + 196
+    for lines, color in paragraphs:
+        for line in lines:
+            tr.text(line, (cx, yy), 16, color, anchor="ma")
+            yy += 24
+        yy += 6
+    if error_lines:  # kamera sa nepodarilo otvorit - vysvetlenie a moznost skusit znova
+        box_h = 16 + 20 * len(error_lines)
+        rounded_rect(canvas, x + 40, yy + 4, START_CARD_W - 80, box_h, 14, PINK_SOFT)
+        for i, line in enumerate(error_lines):
+            tr.text(line, (cx, yy + 12 + 20 * i), 14, PINK_DEEP, anchor="ma")
+        yy += error_h
+
+    # 3) tlacidla pod textom
+    gap, allow_w, quit_w = 16, 280, 160
+    bx = cx - (allow_w + gap + quit_w) // 2
+    by = yy + 24
+    buttons = [Button("allow", bx, by, allow_w, bh), Button("quit", bx + allow_w + gap, by, quit_w, bh)]
+    allow_label = "Spúšťam kameru…" if busy else ("Skúsiť znova" if error else "Povoliť a spustiť")
+    for b, fill, hover_fill, label in ((buttons[0], BLUE, BLUE_DEEP, allow_label),
+                                       (buttons[1], PINK_SOFT, PINK, "Ukončiť")):
+        color = mix(fill, hover_fill, 0.3) if hover == b.name and not busy else fill
+        rounded_rect(canvas, b.x, b.y + 4, b.w, b.h, b.h // 2, SHADOW)
+        rounded_rect(canvas, b.x, b.y, b.w, b.h, b.h // 2, color)
+        tr.text(label, (b.x + b.w // 2, b.y + b.h // 2), 18, TEXT, True, anchor="mm")
+
+    tr.text("Enter = povoliť a spustiť   ·   Esc = ukončiť", (cx, y + card_h + 26), 14, MUTED, anchor="ma")
+    return tr.flush(canvas), buttons

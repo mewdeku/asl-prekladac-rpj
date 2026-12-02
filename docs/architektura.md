@@ -53,7 +53,8 @@ na trénovanie.
    okno sa pošle modelu GRU. Pri istote ≥ 75 % a triede ≠ NONE sa znak zapíše; potom
    nasleduje 1 s pauza.
 3. **Statický znak:** pravdepodobnosti sa priemerujú cez 5 snímok. Ak je istota ≥ 70 %,
-   ruka stojí a rovnaký znak vydrží 0,6 s, zapíše sa. Počas pohybu sa nič nezapisuje.
+   ruka stojí a rovnaký znak vydrží 2,5 s (nastaviteľné klávesmi +/−), zapíše sa. Výpadok kratší
+   ako 0,4 s (zachvenie ruky) odpočet nevynuluje. Počas pohybu sa nič nezapisuje.
 
 Všetky prahy sú v `config.py` (`RecognizerConfig`).
 

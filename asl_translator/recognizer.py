@@ -33,6 +33,7 @@ class RecognitionState:
     prediction: Optional[Prediction] = None  # aktualny odhad na zobrazenie
     source: str = ""  # "static" alebo "dynamic"
     hold_progress: float = 0.0  # 0..1 - ako blizko je zapisanie znaku
+    hold_remaining: float = 0.0  # kolko sekund este treba znak drzat
     motion: float = 0.0  # nazbierany pohyb v okne
     moving: bool = False
     committed: Optional[str] = None  # znak potvrdeny v tejto snimke
@@ -58,6 +59,7 @@ class SignRecognizer:
         self._motions: deque[float] = deque(maxlen=c.window_frames)
         self._candidate: Optional[str] = None
         self._candidate_since = _NEVER
+        self._lost_since: Optional[float] = None  # kedy kandidat docasne vypadol (pohyb, nizka istota)
         self._last_committed: Optional[str] = None
         self._cooldown_until = _NEVER
         self._dynamic_display: Optional[Prediction] = None
@@ -108,13 +110,19 @@ class SignRecognizer:
             blocked = moving or now < self._cooldown_until or (
                 self.dynamic is not None and motion >= c.motion_threshold)
             if blocked or pred.confidence < c.min_confidence or pred.label == NONE:
-                self._candidate = None
+                # Kratky vypadok (zachvenie ruky, jedna neista snimka) odpocet nevynuluje.
+                if self._candidate is not None and self._lost_since is None:
+                    self._lost_since = now
+                if self._lost_since is not None and now - self._lost_since > c.hold_grace_seconds:
+                    self._candidate, self._lost_since = None, None
             else:
+                self._lost_since = None
                 if pred.label != self._candidate:
                     self._candidate, self._candidate_since = pred.label, now
-                required = c.repeat_seconds if pred.label == self._last_committed else c.hold_seconds
+                required = c.hold_seconds + (c.repeat_extra_seconds if pred.label == self._last_committed else 0.0)
                 held = now - self._candidate_since
                 state.hold_progress = min(1.0, held / required) if required > 0 else 1.0
+                state.hold_remaining = max(0.0, required - held)
                 if held >= required:
                     state.committed, state.committed_confidence = pred.label, pred.confidence
                     self._last_committed = pred.label

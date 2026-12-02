@@ -10,6 +10,8 @@ kamera → predspracovanie obrazu → extrakcia kľúčových bodov ruky → kla
 (OpenCV)        (OpenCV)             (MediaPipe Hand Landmarker)     (PyTorch)       (OpenCV + Pillow)
 ```
 
+![Úvodná obrazovka – povolenie kamery](docs/0_povolenie_kamery.png)
+
 ![Preklad – rozpoznané písmeno L s istotou 95 %](docs/1_preklad.png)
 
 | Precvičovanie | Bez ruky v zábere |
@@ -149,6 +151,12 @@ python -m asl_translator
 (zosvetlenie), `--camera 1` (iná kamera) alebo `--camera video.mp4`.
 Stav dát a modelov vypíše `python -m asl_translator info`.
 
+Po spustení sa zobrazí **úvodná obrazovka s otázkou na povolenie kamery**. Kamera
+sa zapne až po kliknutí na **Povoliť a spustiť** (alebo Enter); **Ukončiť** (Esc)
+aplikáciu zavrie bez prístupu ku kamere. Ak sa kamera nedá otvoriť (používa ju
+iná aplikácia alebo je prístup zakázaný v nastaveniach Windows), obrazovka to
+vysvetlí a ponúkne **Skúsiť znova**. Pri vstupe z videosúboru sa otázka nezobrazuje.
+
 ### Ovládanie
 
 | Kláves | Akcia |
@@ -157,21 +165,26 @@ Stav dát a modelov vypíše `python -m asl_translator info`.
 | Backspace | zmaže posledné písmeno |
 | Enter | uloží vetu do histórie (`data/history.txt`) a skopíruje ju do schránky |
 | C | vymaže text |
+| + / − | predĺži / skráti čas podržania znaku (po 0,5 s, rozsah 0,5–6 s) |
 | P | prepne režim precvičovania |
 | N | v precvičovaní preskočí na ďalší znak |
 | L | zapne/vypne zosvetlenie obrazu |
 | H | skryje/zobrazí kostru ruky |
 | Q / Esc | koniec |
 
-Písmeno sa zapíše, keď ho držíte stabilne ~0,6 s. Zdvojené písmeno (napr. LL)
-= držte znak ďalších ~1,4 s alebo na chvíľu stiahnite ruku. Keď ruka zmizne
-zo záberu na 1,5 s, slovo sa ukončí automaticky.
+Písmeno sa zapíše, keď ho držíte stabilne **2,5 s** – ružový pruh ukazuje postup
+a vedľa neho je zostávajúci čas („ešte 1,3 s“). Čas sa dá meniť klávesmi + a −,
+predvolená hodnota je v `config.py` (`hold_seconds`). Krátke zachvenie ruky
+(do 0,4 s) odpočet nevynuluje. Zdvojené písmeno (napr. LL) = držte znak ešte
+raz tak dlho + 1 s, alebo na chvíľu stiahnite ruku. Keď ruka zmizne zo záberu
+na 1,5 s, slovo sa ukončí automaticky.
 
 ## Architektúra
 
 Každý krok linky je samostatný modul, ktorý sa dá nezávisle testovať a vymeniť
 (linka dostáva moduly zvonka – v testoch sa napr. MediaPipe nahrádza falošným
-detektorom). Podrobnosti: [docs/architektura.md](docs/architektura.md).
+detektorom). Podrobnosti: [docs/architektura.md](docs/architektura.md),
+prehľad zmien vo vývoji: [docs/vyvoj.md](docs/vyvoj.md).
 
 | Modul | Úloha |
 |---|---|
@@ -223,7 +236,7 @@ rovnaké ako v PyTorch.
 python -m pytest
 ```
 
-Testy (46) bežia bez kamery aj bez datasetu: používajú syntetické ruky
+Testy (54) bežia bez kamery aj bez datasetu: používajú syntetické ruky
 (rôzne kombinácie vystretých prstov, pohybové dráhy J a Z) a overujú
 príznaky, trénovanie, rozpoznávač, skladanie textu, nahrávanie dát, UI aj
 celú linku.

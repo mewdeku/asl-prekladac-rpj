@@ -26,7 +26,7 @@ def _hold(shape, seconds, rng):
 
 def test_static_letter_committed_after_hold(static_clf):
     """Pismeno sa zapise az po podrzani hold_seconds."""
-    rec = SignRecognizer(static_clf, None, RecognizerConfig(hold_seconds=0.5, repeat_seconds=1.0))
+    rec = SignRecognizer(static_clf, None, RecognizerConfig(hold_seconds=0.5, repeat_extra_seconds=0.5))
     rng = np.random.default_rng(0)
     out, _ = _feed(rec, _hold("L", 0.4, rng))
     assert out == []  # este nie dost dlho
@@ -36,13 +36,35 @@ def test_static_letter_committed_after_hold(static_clf):
 
 def test_holding_longer_repeats_letter_and_hand_drop_resets(static_clf):
     """Dlhsie podrzanie zdvoji pismeno; stiahnutie ruky stav vynuluje."""
-    rec = SignRecognizer(static_clf, None, RecognizerConfig(hold_seconds=0.5, repeat_seconds=1.0))
+    rec = SignRecognizer(static_clf, None, RecognizerConfig(hold_seconds=0.5, repeat_extra_seconds=0.5))
     rng = np.random.default_rng(1)
     out, t = _feed(rec, _hold("A", 1.7, rng))
     assert out == ["A", "A"]  # 0.5 s + 1.0 s
     assert rec.update(None, t).hand_present is False
     out, _ = _feed(rec, _hold("A", 0.6, rng) + _hold("V", 0.7, rng), t0=t + 0.1)
     assert out == ["A", "V"]
+
+
+def test_short_interruption_does_not_reset_hold(static_clf):
+    """Kratke zachvenie ruky (0,1 s pohybu) pocas drzania znaku odpocet nevynuluje."""
+    rec = SignRecognizer(static_clf, None, RecognizerConfig(hold_seconds=1.0))
+    rng = np.random.default_rng(4)
+    still = _hold("V", 0.6, rng)
+    shaky = [observation("V", center=(0.5 + 0.03 * i, 0.6)) for i in range(1, 4)]
+    out, t = _feed(rec, still + shaky)
+    assert out == []
+    out, _ = _feed(rec, _hold("V", 0.5, rng), t0=t)
+    assert out == ["V"]  # bez tolerancie by bolo treba drzat znova celu sekundu
+
+
+def test_long_hold_reports_remaining_time(static_clf):
+    """Stav rozpoznavania ukazuje, kolko sekund este treba znak drzat."""
+    rec = SignRecognizer(static_clf, None, RecognizerConfig(hold_seconds=2.5))
+    rng = np.random.default_rng(5)
+    state = None
+    for i, obs in enumerate(_hold("L", 1.0, rng)):
+        state = rec.update(obs, i / FPS)
+    assert state.committed is None and 1.4 < state.hold_remaining < 1.7
 
 
 def test_moving_hand_does_not_commit_static(static_clf):

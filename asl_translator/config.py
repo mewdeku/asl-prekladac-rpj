@@ -55,8 +55,11 @@ class RecognizerConfig:
 
     # Staticke znaky (prstova abeceda)
     min_confidence: float = 0.70  # minimalna istota modelu
-    hold_seconds: float = 0.6  # ako dlho musi byt znak stabilny
-    repeat_seconds: float = 1.4  # dalsie podrzanie rovnakeho znaku = zdvojene pismeno
+    hold_seconds: float = 2.5  # ako dlho musi byt znak stabilny, kym sa zapise (v aplikacii klavesy +/-)
+    repeat_extra_seconds: float = 1.0  # zdvojene pismeno: drzat znak este hold_seconds + toto
+    hold_grace_seconds: float = 0.4  # kratsi vypadok znaku (zachvenie ruky) odpocet nevynuluje
+    min_hold_seconds: float = 0.5  # rozsah, v ktorom sa da cas podrzania menit klavesmi +/-
+    max_hold_seconds: float = 6.0
     smoothing_frames: int = 5  # klzavy priemer pravdepodobnosti
 
     # Pohybove znaky (J, Z, slova)

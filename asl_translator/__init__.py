@@ -9,4 +9,4 @@ Kazdy krok je samostatny modul (camera, preprocessing, landmarks,
 classifier/recognizer, ui), ktory sa da nezavisle testovat a vymenit.
 """
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
