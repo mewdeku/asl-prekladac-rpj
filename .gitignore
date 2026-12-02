@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# stiahnutý model MediaPipe a vlastné dáta
+models/hand_landmarker.task
+models/*.part
+data/raw/
+data/history.txt
+# kriticke body z datasetov Kaggle (velke, licencia datasetu) - su v zip baliku projektu
+data/static_landmarks.csv
+data/test_landmarks.csv
+dist/
+build/
+.venv-build/
+ASL-prekladac-chyba.log

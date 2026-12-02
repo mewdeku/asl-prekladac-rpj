@@ -1,0 +1,29 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "ASL prekladač",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "asl_translator",
+            "args": ["run"],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "ASL prekladač – precvičovanie",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "asl_translator",
+            "args": ["run", "--practice"],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "Trénovanie modelu písmen",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "asl_translator",
+            "args": ["train-static"],
+            "cwd": "${workspaceFolder}"
+        }
+    ]
+}

@@ -1,0 +1,62 @@
+# Automaticke zostavenie spustitelneho suboru pre Windows na serveroch GitHubu.
+# Spusti sa pri kazdom pushnuti do vetvy main alebo rucne (Actions -> Run workflow).
+# Hotovy subor: zalozka Actions -> posledny beh -> Artifacts, alebo zalozka Releases.
+name: Windows .exe
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write  # potrebne na zverejnenie .exe v Releases
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalacia kniznic (bez PyTorch)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-build.txt
+          python -m pip uninstall -y opencv-python opencv-python-headless
+          python -m pip install --force-reinstall --no-deps opencv-contrib-python
+
+      - name: Stiahnutie modelu MediaPipe
+        run: python -c "from asl_translator.landmarks import ensure_hand_model; ensure_hand_model()"
+
+      - name: Zostavenie .exe
+        run: pyinstaller --noconfirm --clean packaging/asl_translator.spec
+
+      - name: Test spustitelneho suboru
+        shell: pwsh
+        env:
+          ASL_NO_DIALOG: "1"
+        run: |
+          python -c "import cv2, numpy as np; w = cv2.VideoWriter('test.avi', cv2.VideoWriter_fourcc(*'MJPG'), 30, (640, 480)); [w.write(np.full((480, 640, 3), i, np.uint8)) for i in range(60)]; w.release()"
+          $info = Start-Process -FilePath dist\ASL-prekladac.exe -ArgumentList "info" -Wait -PassThru
+          if ($info.ExitCode -ne 0) { Get-Content dist\ASL-prekladac-chyba.log -ErrorAction SilentlyContinue; throw "info zlyhal ($($info.ExitCode))" }
+          $run = Start-Process -FilePath dist\ASL-prekladac.exe -ArgumentList "run","--camera","test.avi" -Wait -PassThru
+          if ($run.ExitCode -ne 0) { Get-Content dist\ASL-prekladac-chyba.log -ErrorAction SilentlyContinue; throw "preklad z videa zlyhal ($($run.ExitCode))" }
+          Get-Item dist\ASL-prekladac.exe | Select-Object Name, @{n="MB";e={[math]::Round($_.Length/1MB,1)}}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ASL-prekladac-windows
+          path: dist/ASL-prekladac.exe
+
+      - name: Zverejnenie v Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: najnovsia-verzia
+          name: Najnovšia verzia (Windows)
+          body: Automaticky zostavený spustiteľný súbor pre Windows z vetvy main. Stiahnite ASL-prekladac.exe a spustite dvojklikom.
+          prerelease: true
+          files: dist/ASL-prekladac.exe
