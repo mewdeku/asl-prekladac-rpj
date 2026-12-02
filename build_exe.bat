@@ -2,6 +2,7 @@
 REM Zostavi spustitelny subor dist\ASL-prekladac.exe (Windows).
 REM Spustite dvojklikom alebo z prikazoveho riadku v priecinku projektu.
 cd /d "%~dp0"
+set PYTHONUTF8=1
 if not exist .venv-build (
     python -m venv .venv-build || goto :error
 )

@@ -121,8 +121,19 @@ def _load_training():
     return training
 
 
+def _utf8_console() -> None:
+    """Prepne vypis do konzoly na UTF-8, aby konzola Windows (cp1252) zvladla slovensku diakritiku."""
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """Vstupny bod programu: precita argumenty a spusti zvoleny prikaz (predvolene preklad)."""
+    _utf8_console()
     args = build_parser().parse_args(argv)
     command = args.command or "run"
 
