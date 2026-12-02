@@ -4,7 +4,6 @@
         "tests"
     ],
     "files.encoding": "utf8",
-    "python.defaultInterpreterPath": "${workspaceFolder}/.venv",
     "files.exclude": {
         "**/__pycache__": true,
         ".pytest_cache": true
