@@ -1,0 +1,8 @@
+{
+    // VS Code pri otvoreni projektu ponukne instalaciu tychto rozsireni
+    "recommendations": [
+        "ms-python.python",
+        "ms-python.debugpy",
+        "ms-python.vscode-pylance"
+    ]
+}

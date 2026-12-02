@@ -6,7 +6,9 @@
             "type": "debugpy",
             "request": "launch",
             "module": "asl_translator",
-            "args": ["run"],
+            "args": [
+                "run"
+            ],
             "cwd": "${workspaceFolder}"
         },
         {
@@ -14,7 +16,24 @@
             "type": "debugpy",
             "request": "launch",
             "module": "asl_translator",
-            "args": ["run", "--practice"],
+            "args": [
+                "run",
+                "--practice"
+            ],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "Nahrávanie dát (písmená A-I)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "asl_translator",
+            "args": [
+                "collect",
+                "--mode",
+                "static",
+                "--labels",
+                "A-I"
+            ],
             "cwd": "${workspaceFolder}"
         },
         {
@@ -22,7 +41,9 @@
             "type": "debugpy",
             "request": "launch",
             "module": "asl_translator",
-            "args": ["train-static"],
+            "args": [
+                "train-static"
+            ],
             "cwd": "${workspaceFolder}"
         }
     ]

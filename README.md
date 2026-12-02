@@ -61,6 +61,31 @@ pip install -r requirements.txt
 
 Model MediaPipe Hand Landmarker (~8 MB) sa pri prvom spustení stiahne sám do `models/`.
 
+## Úprava vo VS Code
+
+1. Rozbaľte projekt a vo VS Code zvoľte **File → Open Folder…** a priečinok projektu.
+   VS Code ponúkne odporúčané rozšírenia (Python) – nainštalujte ich.
+2. Terminál (**Terminal → New Terminal**):
+
+   ```bash
+   python -m venv .venv
+   ```
+
+   Windows: `.venv\Scripts\activate`, macOS/Linux: `source .venv/bin/activate`
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. **Ctrl+Shift+P → Python: Select Interpreter** → `.venv`.
+4. Spustenie: panel **Run and Debug** (Ctrl+Shift+D) → „ASL prekladač“ → F5
+   (dajú sa nastaviť aj body prerušenia). Testy: panel **Testing**.
+5. Zmeny sa nahrávajú na GitHub cez panel **Source Control** (Commit → Sync) –
+   po nahraní do `main` GitHub sám zostaví nový `.exe` (záložka Releases).
+
+Hlavný kód je v `asl_translator/app.py` (funkcia `run`), nastavenia v
+`asl_translator/config.py`, vzhľad v `asl_translator/ui.py`.
+
 ## Ako to spustiť
 
 V projekte je už **natrénovaný model písmen** (`models/static_model.npz`), takže
